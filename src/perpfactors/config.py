@@ -16,6 +16,14 @@ class Paths:
         return self.root / "raw"
 
     @property
+    def bars(self) -> Path:
+        return self.root / "bars.parquet"
+
+    @property
+    def funding(self) -> Path:
+        return self.root / "funding.parquet"
+
+    @property
     def panel(self) -> Path:
         return self.root / "panel.parquet"
 

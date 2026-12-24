@@ -14,3 +14,22 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+
+  image:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t perp-api .
+      - run: docker image ls perp-api
+      - name: Start the container and call it
+        run: |
+          docker run -d --name api -p 8000:8000 perp-api
+          for _ in $(seq 20); do curl -sf localhost:8000/health && break; sleep 1; done
+          curl -sf "localhost:8000/portfolio?capital=10000" | python3 -c \
+            "import json, sys; assert json.load(sys.stdin)['positions']"
+          curl -sf localhost:8000/results
+          test "$(docker exec api id -u)" = 1000
+          time docker stop api
+      - if: failure()
+        run: docker logs api

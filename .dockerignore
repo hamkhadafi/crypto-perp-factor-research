@@ -1,0 +1,7 @@
+# Allow only what the image copies
+*
+!pyproject.toml
+!uv.lock
+!src/perpfactors/__init__.py
+!src/perpfactors/api.py
+!serving/snapshot.json

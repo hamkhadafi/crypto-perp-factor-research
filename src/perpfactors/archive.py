@@ -8,6 +8,7 @@ every download without fetching a separate CHECKSUM file.
 import hashlib
 import os
 import threading
+import time
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -15,14 +16,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
 
 LIST_URL = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
 FILE_URL = "https://data.binance.vision"
 MONTHLY = "data/futures/um/monthly"
+DAILY = "data/futures/um/daily"
 _NS = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
-_TIMEOUT = 60
+_TIMEOUT = 20
+_ATTEMPTS = 6
 _local = threading.local()
 
 
@@ -44,11 +45,27 @@ class IntegrityError(RuntimeError):
 def _session() -> requests.Session:
     # requests.Session is not guaranteed to be thread-safe, so keep one per thread.
     if not hasattr(_local, "session"):
-        retry = Retry(total=5, backoff_factor=0.5, status_forcelist=(429, 500, 502, 503, 504))
-        session = requests.Session()
-        session.mount("https://", HTTPAdapter(max_retries=retry))
-        _local.session = session
+        _local.session = requests.Session()
     return _local.session
+
+
+def _get(url: str, params: dict | None = None) -> requests.Response:
+    """GET with retries.
+
+    urllib3's own Retry does not cover a connection that dies while the body is being read,
+    which is the failure this server shows under load, so the whole request is retried here.
+    """
+    for attempt in range(_ATTEMPTS):
+        try:
+            response = _session().get(url, params=params, timeout=_TIMEOUT)
+            if response.status_code < 500 and response.status_code != 429:
+                response.raise_for_status()
+                return response
+            error: Exception = requests.HTTPError(f"{response.status_code} for {url}")
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            error = exc
+        time.sleep(0.5 * 2**attempt)
+    raise error
 
 
 def parse_listing(xml: str) -> tuple[list[str], list[ArchiveFile], str | None]:
@@ -76,9 +93,7 @@ def _list(prefix: str, delimiter: str = "") -> tuple[list[str], list[ArchiveFile
     marker: str | None = ""
     while marker is not None:
         params = {"prefix": prefix, "delimiter": delimiter, "marker": marker, "max-keys": 1000}
-        response = _session().get(LIST_URL, params=params, timeout=_TIMEOUT)
-        response.raise_for_status()
-        page_prefixes, page_files, marker = parse_listing(response.text)
+        page_prefixes, page_files, marker = parse_listing(_get(LIST_URL, params).text)
         prefixes += page_prefixes
         files += page_files
     return prefixes, files
@@ -101,8 +116,7 @@ def download(file: ArchiveFile, folder: Path) -> bool:
     target = folder / file.name
     if target.exists() and hashlib.md5(target.read_bytes()).hexdigest() == file.md5:
         return False
-    response = _session().get(f"{FILE_URL}/{file.key}", timeout=_TIMEOUT)
-    response.raise_for_status()
+    response = _get(f"{FILE_URL}/{file.key}")
     digest = hashlib.md5(response.content).hexdigest()
     if digest != file.md5:
         raise IntegrityError(f"{file.key}: expected md5 {file.md5}, got {digest}")
@@ -122,3 +136,18 @@ def sync(kind: str, symbols: Iterable[str], raw: Path, workers: int = 24) -> tup
         jobs = [(f, raw / kind / s) for s, files in listings for f in files]
         fetched = sum(pool.map(lambda job: download(*job), jobs))
     return fetched, len(jobs) - fetched
+
+
+def sync_daily_bars(missing: dict[str, set[str]], raw: Path, workers: int = 24) -> int:
+    """Fetch single-day bars for days (YYYY-MM-DD) the monthly files lack. Return the count."""
+
+    def available(item: tuple[str, set[str]]) -> list[tuple[ArchiveFile, Path]]:
+        symbol, days = item
+        _, files = _list(f"{DAILY}/klines/{symbol}/1d/")
+        # Names look like BTCUSDT-1d-2022-02-26.zip
+        return [(f, raw / "klines_daily" / symbol) for f in files if f.name[-14:-4] in days]
+
+    with ThreadPoolExecutor(workers) as pool:
+        jobs = [job for found in pool.map(available, missing.items()) for job in found]
+        list(pool.map(lambda job: download(*job), jobs))
+    return len(jobs)

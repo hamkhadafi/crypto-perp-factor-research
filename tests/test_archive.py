@@ -1,6 +1,7 @@
 import hashlib
 
 import pytest
+import requests
 
 from perpfactors import archive
 
@@ -14,12 +15,17 @@ LISTING = """<?xml version="1.0"?>
 
 
 class FakeSession:
-    def __init__(self, content: bytes):
+    status_code = 200
+
+    def __init__(self, content: bytes, failures: int = 0):
         self.content = content
+        self.failures = failures
         self.calls = 0
 
-    def get(self, url, timeout):
+    def get(self, url, params, timeout):
         self.calls += 1
+        if self.calls <= self.failures:
+            raise requests.ConnectionError("read timed out")
         return self
 
     def raise_for_status(self):
@@ -55,3 +61,20 @@ def test_corrupt_download_is_rejected_and_not_saved(tmp_path, monkeypatch):
     with pytest.raises(archive.IntegrityError):
         archive.download(file, tmp_path)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_dropped_connection_is_retried(tmp_path, monkeypatch):
+    session = FakeSession(b"payload", failures=2)
+    monkeypatch.setattr(archive, "_session", lambda: session)
+    monkeypatch.setattr(archive.time, "sleep", lambda seconds: None)
+    file = archive.ArchiveFile("a/one.zip", 7, hashlib.md5(b"payload").hexdigest())
+
+    assert archive.download(file, tmp_path) is True
+    assert session.calls == 3
+
+
+def test_gives_up_after_repeated_failures(tmp_path, monkeypatch):
+    monkeypatch.setattr(archive, "_session", lambda: FakeSession(b"", failures=99))
+    monkeypatch.setattr(archive.time, "sleep", lambda seconds: None)
+    with pytest.raises(requests.ConnectionError):
+        archive.download(archive.ArchiveFile("a/one.zip", 7, "x"), tmp_path)

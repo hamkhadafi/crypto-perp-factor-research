@@ -1,4 +1,4 @@
-"""Command line entry point: download -> extract -> repair -> build -> report."""
+"""Command line entry point: download -> extract -> repair -> build -> report -> develop."""
 
 import argparse
 from pathlib import Path
@@ -10,6 +10,7 @@ from perpfactors.config import load_paths
 from perpfactors.extract import load_bars, load_funding, load_many, missing_days
 from perpfactors.panel import build_panel
 from perpfactors.quality import render_report
+from perpfactors.research import render, run_trials
 from perpfactors.symbols import is_crypto_perp
 from perpfactors.universe import build_universe
 
@@ -67,12 +68,27 @@ def report() -> None:
     print(f"wrote {target}")
 
 
+def develop() -> None:
+    """Backtest the registered trials on the development period."""
+    paths = load_paths()
+    results = run_trials(pd.read_parquet(paths.panel), pd.read_parquet(paths.universe))
+    Path("reports/development.md").write_text(render(results), encoding="utf-8", newline="\n")
+    pd.DataFrame({name: r.summary for name, r in results.items()}).T.round(6).to_csv(
+        "reports/development.csv", index_label="trial", lineterminator="\n"
+    )
+    daily = pd.concat({name: r.daily for name, r in results.items()}, axis=1)
+    daily.columns = [f"{trial}.{column}" for trial, column in daily.columns]
+    daily.to_parquet(paths.root / "development_daily.parquet")
+    print("wrote reports/development.md and reports/development.csv")
+
+
 COMMANDS = {
     "download": download,
     "extract": extract,
     "repair": repair,
     "build": build,
     "report": report,
+    "develop": develop,
 }
 
 

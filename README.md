@@ -1,5 +1,7 @@
 # Crypto Perpetual Futures Factor Research
 
+**[Read the results with interactive charts](https://hamkhadafi.github.io/crypto-perp-factor-research/)**
+
 Do funding carry and momentum predict relative returns of crypto perpetual futures, and does
 anything survive trading costs?
 

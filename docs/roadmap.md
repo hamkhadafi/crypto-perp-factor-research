@@ -21,7 +21,7 @@ Budget: about 6 to 12 hours per week.
 - [x] Walk-forward, deflated Sharpe, probability of backtest overfitting
 - [x] Commit the final specification, then run the holdout once
 - [x] FastAPI service for the latest portfolio, Docker image built in CI
-- [ ] Results page that a recruiter can open without installing anything. **MVP ready to show**
+- [x] Results page that a recruiter can open without installing anything. **MVP ready to show**
 
 ## After the MVP (until March 2027)
 

@@ -1,6 +1,6 @@
 """Command line entry point.
 
-Order: download, extract, repair, build, report, liquidity, develop, holdout.
+Order: download, extract, repair, build, report, liquidity, develop, holdout, snapshot.
 """
 
 import argparse
@@ -17,6 +17,7 @@ from perpfactors.panel import build_panel
 from perpfactors.quality import render_report
 from perpfactors.report import render, render_holdout, render_liquidity, run_checks
 from perpfactors.research import final_backtest, run_study
+from perpfactors.snapshot import build_snapshot, write_snapshot
 from perpfactors.symbols import is_crypto_perp
 from perpfactors.universe import build_universe
 
@@ -121,6 +122,19 @@ def holdout() -> None:
     print(f"wrote {target}")
 
 
+def snapshot() -> None:
+    """Freeze recent portfolios and the results for the API."""
+    paths = load_paths()
+    data = build_snapshot(
+        pd.read_parquet(paths.panel),
+        pd.read_parquet(paths.universe),
+        pd.read_parquet(paths.root / "development_net.parquet"),
+        pd.read_parquet(paths.root / "holdout_daily.parquet")["net"],
+    )
+    write_snapshot(data, Path("serving/snapshot.json"))
+    print(f"wrote serving/snapshot.json with {len(data['days'])} days")
+
+
 COMMANDS = {
     "download": download,
     "extract": extract,
@@ -130,6 +144,7 @@ COMMANDS = {
     "liquidity": liquidity,
     "develop": develop,
     "holdout": holdout,
+    "snapshot": snapshot,
 }
 
 

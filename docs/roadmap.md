@@ -10,13 +10,14 @@ Budget: about 6 to 12 hours per week.
 
 ## Week 2 (1-7 Jan 2027): factors and an honest backtest
 
-- [ ] H1 and H2 signals, rank IC with Newey-West t-statistics, IC decay
-- [ ] Vectorised backtester: fees, slippage, funding, delisting; checked against a hand-worked case
-- [ ] The 7 planned trials on the development period, all logged
+- [x] H1 and H2 signals, rank IC with Newey-West t-statistics, IC decay
+- [x] Vectorised backtester: fees, slippage, funding, delisting; checked against a hand-worked case
+- [x] The 7 planned trials on the development period, all logged
 
 ## Week 3 (8-14 Jan 2027): validation and MVP
 
 - [ ] Purged walk-forward, block bootstrap, deflated Sharpe
+- [ ] Decide how to limit single-coin risk, and log it as new trials
 - [ ] Commit the final specification, then run the holdout once
 - [ ] FastAPI endpoint for latest signals, Docker image built in CI
 - [ ] README results, charts, "what I learned". **MVP ready to show**

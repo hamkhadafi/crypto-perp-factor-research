@@ -98,7 +98,5 @@ def test_only_the_portfolio_site_may_call_from_a_browser(client):
 def test_api_does_not_import_the_research_stack():
     # The Docker image installs only FastAPI and uvicorn.
     code = "import sys, perpfactors.api; print({'pandas', 'numpy'} & set(sys.modules))"
-    output = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, check=True
-    )
+    output = subprocess.check_output([sys.executable, "-c", code], text=True)
     assert output.strip() == "set()"

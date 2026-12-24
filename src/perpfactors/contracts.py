@@ -1,9 +1,8 @@
 """Separate different contracts that traded under the same ticker.
 
-Exchanges reuse tickers: LITUSDT was Litentry until December 2025 and Lighter afterwards.
-Joined naively, that shows up as a fake +500% day. Perpetuals trade around the clock, so the
-open of a day practically equals the previous close (99.99% of days differ by less than 1.1%).
-A larger break therefore marks a new contract, not a price move.
+LITUSDT switched to another coin in December 2025, which looks like a +513% day if joined.
+Perpetuals trade around the clock, so the open sits within 1.1% of the previous close on 99.99% of
+days. A larger break marks a new contract, not a price move.
 """
 
 import pandas as pd

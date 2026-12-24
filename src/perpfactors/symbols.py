@@ -1,9 +1,8 @@
 """Decide which contracts belong in a crypto-only universe.
 
-The archive also holds tokenised stocks, ETFs, commodities and index contracts. They trade on
-the same venue but have different drivers and weekend behaviour, so ranking them against
-coins would contaminate every cross-sectional signal. `non_crypto.txt` is the reviewed
-exclusion list. An entry like `MDT#2` excludes only the second contract listed under a ticker.
+The archive also lists stocks, ETFs, commodities and indices, which should not be ranked against
+coins. `non_crypto.txt` is the exclusion list; `MDT#2` there means only the second contract that
+used the ticker.
 """
 
 import re

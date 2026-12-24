@@ -66,9 +66,8 @@ def parse_funding(*payloads: bytes) -> pd.DataFrame:
 def daily_funding(events: pd.DataFrame) -> pd.DataFrame:
     """Aggregate funding events to days under two different clocks.
 
-    A payment stamped 00:00 on day D+1 is owed by whoever held the position through day D,
-    but a signal formed at the close of day D could not rely on it. Mixing the two is a
-    subtle look-ahead, so both are kept:
+    Whoever holds through day D pays the 00:00 payment of D+1, but a signal formed at the close of D
+    cannot use it yet.
 
     - funding_paid:  events in (D 00:00, D+1 00:00], for PnL of a position held over day D
     - funding_known: events in [D 00:00, D+1 00:00), for signals formed at the close of D

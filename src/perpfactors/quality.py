@@ -13,7 +13,7 @@ def symbol_summary(panel: pd.DataFrame) -> pd.DataFrame:
         | (ordered[["open", "high", "low", "close"]] <= 0).any(axis=1)
     )
     returns = grouped["close"].pct_change(fill_method=None)
-    weekend = ordered["date"].dt.dayofweek >= 5
+    weekend = ordered["date"].dt.day_of_week >= 5
 
     def median_volume(mask: pd.Series) -> pd.Series:
         return ordered[mask].groupby("symbol")["quote_volume"].median()

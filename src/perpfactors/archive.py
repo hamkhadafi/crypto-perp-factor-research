@@ -1,8 +1,7 @@
 """Client for the public Binance archive (data.binance.vision).
 
-The archive is an S3 bucket, so one listing call returns names, sizes and ETags.
-For these single-part uploads the ETag is the MD5 of the file, which lets us verify
-every download without fetching a separate CHECKSUM file.
+Listings include an ETag, which for these files is the MD5, so downloads are verified without
+fetching the separate CHECKSUM files.
 """
 
 import hashlib
@@ -50,11 +49,7 @@ def _session() -> requests.Session:
 
 
 def _get(url: str, params: dict | None = None) -> requests.Response:
-    """GET with retries.
-
-    urllib3's own Retry does not cover a connection that dies while the body is being read,
-    which is the failure this server shows under load, so the whole request is retried here.
-    """
+    """GET with retries, including connections that die mid-body, which urllib3's Retry misses."""
     for attempt in range(_ATTEMPTS):
         try:
             response = _session().get(url, params=params, timeout=_TIMEOUT)

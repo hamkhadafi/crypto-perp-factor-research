@@ -32,11 +32,10 @@ flowchart LR
     D --> F[Signals and IC]
     F --> G[Backtest net of costs]
     G --> H[Walk-forward, deflated Sharpe]
-    H --> I[FastAPI service]
-    style I stroke-dasharray: 5 5
+    H --> I[Snapshot and FastAPI service]
 ```
 
-The dashed step is planned, see the [roadmap](docs/roadmap.md).
+What is next is in the [roadmap](docs/roadmap.md).
 
 ## Run it
 
@@ -53,6 +52,30 @@ uv run perpfactors liquidity # spread and depth from order book files
 uv run perpfactors develop   # 15 backtests and overfitting checks, about 40 seconds
 uv run pytest
 ```
+
+## API
+
+The API serves target weights for the last 90 signal days, the signals behind them and the results
+with their intervals. It reads one JSON file built by `perpfactors snapshot`, so the image needs
+FastAPI but not pandas or the raw data.
+
+```bash
+docker build -t perp-api .
+docker run -p 8000:8000 perp-api
+curl "localhost:8000/portfolio?capital=10000"
+```
+
+Without Docker: `uv run uvicorn --factory perpfactors.api:create_app`.
+
+| Endpoint | Returns |
+|---|---|
+| `/portfolio` | Target weights for one day, in dollars if you pass `capital` |
+| `/coins/{symbol}` | Signals and weights of one coin over the 90 days |
+| `/results` | Development and holdout Sharpe ratios with intervals and the verdict |
+| `/docs` | Interactive documentation |
+
+The snapshot ends on 30 November 2026 because the archive publishes funding once a month. It is not
+a live signal.
 
 ## Data
 

@@ -20,7 +20,7 @@ Budget: about 6 to 12 hours per week.
 - [x] Spread and depth measured from order book archives, capacity curve
 - [x] Walk-forward, deflated Sharpe, probability of backtest overfitting
 - [x] Commit the final specification, then run the holdout once
-- [ ] FastAPI service for the latest portfolio, Docker image built in CI
+- [x] FastAPI service for the latest portfolio, Docker image built in CI
 - [ ] Results page that a recruiter can open without installing anything. **MVP ready to show**
 
 ## After the MVP (until March 2027)

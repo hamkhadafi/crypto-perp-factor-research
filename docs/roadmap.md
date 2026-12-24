@@ -16,9 +16,9 @@ Budget: about 6 to 12 hours per week.
 
 ## Week 3 (8-14 Jan 2027): validation and MVP
 
-- [ ] Daily trim and ensemble, logged as trials 8 to 15
-- [ ] Spread and depth measured from order book archives, capacity curve
-- [ ] Walk-forward, deflated Sharpe, probability of backtest overfitting
+- [x] Daily trim and ensemble, logged as trials 8 to 15
+- [x] Spread and depth measured from order book archives, capacity curve
+- [x] Walk-forward, deflated Sharpe, probability of backtest overfitting
 - [ ] Commit the final specification, then run the holdout once
 - [ ] FastAPI service for the latest portfolio, Docker image built in CI
 - [ ] Results page that a recruiter can open without installing anything. **MVP ready to show**

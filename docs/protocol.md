@@ -65,7 +65,8 @@ apply their own number.
 ## Trial log
 
 All trials ran on the development period. The code was committed before the first run. Net Sharpe
-ratios below come from [the development report](../reports/development.md), which has the intervals.
+ratios need the intervals next to them, which are in
+[the development report](../reports/development.md).
 
 | # | Date | Specification | Reason | Net Sharpe |
 |---|---|---|---|---:|
@@ -76,6 +77,17 @@ ratios below come from [the development report](../reports/development.md), whic
 | 5 | 2026-12-24 | momentum_14d | Planned (H2) | 0.89 |
 | 6 | 2026-12-24 | momentum_30d | Planned (H2) | 0.76 |
 | 7 | 2026-12-24 | combo_14d | Planned (H3) | 1.00 |
+| 8 | 2026-12-24 | carry_7d_trim | Limit single-coin losses | 1.11 |
+| 9 | 2026-12-24 | carry_14d_trim | Limit single-coin losses | 1.10 |
+| 10 | 2026-12-24 | carry_30d_trim | Limit single-coin losses | 1.32 |
+| 11 | 2026-12-24 | momentum_7d_trim | Limit single-coin losses | 0.27 |
+| 12 | 2026-12-24 | momentum_14d_trim | Limit single-coin losses | 0.91 |
+| 13 | 2026-12-24 | momentum_30d_trim | Limit single-coin losses | 0.74 |
+| 14 | 2026-12-24 | combo_14d_trim | Limit single-coin losses | 1.41 |
+| 15 | 2026-12-24 | ensemble_trim | Avoid picking a lookback | 1.42 |
+
+Trials 1 to 7 are shown with the assumed slippage of 2 and 5 bps they first ran with. Trials 8 to 15
+use the measured 0.4 and 1.5 bps. The development report shows all 15 with measured costs.
 
 Diagnostics on these seven (per-coin PnL, delayed fill, double slippage) do not count as trials. A
 rule added because of what they showed does.
@@ -111,3 +123,21 @@ Registered on 2026-12-24 after trials 1 to 7 and before running anything below.
 9. Capacity. Orders walk a book with uniform depth inside 1% of the mid price. Depth comes from
    archived snapshots, scaled by each coin's trailing volume. Net Sharpe is reported for capital
    from $100k to $100m.
+
+## Final specification
+
+Frozen on 2026-12-24, before the holdout was opened. The holdout runs exactly this:
+
+- Signals carry_7d, carry_14d, carry_30d, momentum_7d, momentum_14d, momentum_30d and combo_14d.
+  Quintile weights of each, averaged.
+- Top 50 universe, seven weekday sleeves, trades at the next open, daily trim at 1.5 times target.
+- 5 bps fee, measured slippage of 0.4 and 1.5 bps, actual funding.
+- Window 2025-12-01 to 2026-11-30, one run.
+
+Where things stand before opening it: the deflated Sharpe probability in development is 93.7%, below
+the 95% set above. That half of the success rule has failed, so even a positive holdout will be
+reported as unconfirmed.
+
+One year is a weak test. The standard error of an annual Sharpe ratio over one year is about 1. A
+strategy with a true Sharpe ratio of 1 would still lose money in roughly one year out of six, and a
+worthless one would make money in one out of two.

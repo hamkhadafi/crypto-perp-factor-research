@@ -4,7 +4,12 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+import pandas as pd
 from dotenv import load_dotenv
+
+# Fixed in docs/protocol.md. Later data is the holdout.
+DEV_START = pd.Timestamp("2020-08-01")
+DEV_END = pd.Timestamp("2025-11-30")
 
 
 @dataclass(frozen=True)

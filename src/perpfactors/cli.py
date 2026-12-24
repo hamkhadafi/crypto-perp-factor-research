@@ -73,8 +73,8 @@ def develop() -> None:
     paths = load_paths()
     results = run_trials(pd.read_parquet(paths.panel), pd.read_parquet(paths.universe))
     Path("reports/development.md").write_text(render(results), encoding="utf-8", newline="\n")
-    pd.DataFrame({name: r.summary for name, r in results.items()}).T.round(6).to_csv(
-        "reports/development.csv", index_label="trial", lineterminator="\n"
+    pd.DataFrame({name: r.summary for name, r in results.items()}).T.to_csv(
+        "reports/development.csv", index_label="trial", float_format="%.6f", lineterminator="\n"
     )
     daily = pd.concat({name: r.daily for name, r in results.items()}, axis=1)
     daily.columns = [f"{trial}.{column}" for trial, column in daily.columns]

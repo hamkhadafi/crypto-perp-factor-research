@@ -11,13 +11,12 @@ RATE = 0.001
 def run(targets, rebalance, returns, funding=None):
     returns = np.array(returns, dtype=float)
     funding = np.zeros_like(returns) if funding is None else np.array(funding, dtype=float)
-    return simulate(
-        np.array(targets, dtype=float),
-        np.array(rebalance),
-        returns,
-        funding,
-        np.full_like(returns, RATE),
+    rates = np.full_like(returns, RATE)
+    out, by_coin = simulate(
+        np.array(targets, dtype=float), np.array(rebalance), returns, funding, rates
     )
+    assert by_coin.sum(axis=1) == pytest.approx(out[:, 0] + out[:, 1])
+    return out
 
 
 def test_two_day_portfolio_matches_hand_calculation():
@@ -53,12 +52,17 @@ def test_signal_is_traded_on_the_next_day_and_not_before():
     weights.loc[dates[2]] = [0.5, -0.5]
     market = Market(returns, flat, flat + 1)
 
-    daily = run_backtest(weights, market, Costs(0, 0, 0))
+    daily = run_backtest(weights, market, Costs(0, 0, 0)).daily
     assert daily["net"].loc[dates[3]] == pytest.approx(0.05 / 7)  # one weekday sleeve trades
     assert daily["net"].drop(dates[3]).abs().sum() == pytest.approx(0)
-    assert run_backtest(weights, market, Costs(0, 0, 0), delay=1)["net"].abs().sum() == 0
+    assert run_backtest(weights, market, Costs(0, 0, 0), delay=1).daily["net"].abs().sum() == 0
 
 
 def test_costs_depend_on_volume_rank():
     rates = Costs().rates(pd.DataFrame([[10, 11, np.nan]]))
     assert rates[0].tolist() == pytest.approx([7e-4, 10e-4, 10e-4])
+
+
+def test_losing_more_than_all_equity_is_an_error():
+    with pytest.raises(ValueError, match="all its equity"):
+        run([[-0.5]], [True], [[3.0]])

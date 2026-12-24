@@ -14,7 +14,7 @@ from perpfactors.stats import DAYS_PER_YEAR, beta, max_drawdown, sharpe, sharpe_
 
 @dataclass(frozen=True)
 class TrialResult:
-    summary: dict[str, float]
+    summary: dict[str, float | str]
     ic: pd.DataFrame
     daily: pd.DataFrame
 
@@ -28,9 +28,10 @@ def development_data(
 
 def evaluate(score: pd.DataFrame, market: Market) -> TrialResult:
     weights = quintile_weights(score)
-    daily = run_backtest(weights, market)
-    stress = run_backtest(weights, market, STRESS)["net"]
-    delayed = run_backtest(weights, market, delay=1)["net"]
+    base = run_backtest(weights, market)
+    stress = run_backtest(weights, market, STRESS).daily["net"]
+    delayed = run_backtest(weights, market, delay=1).daily["net"]
+    daily = base.daily
     ic = ic_decay(score, market.returns)
 
     net = daily["net"]
@@ -38,6 +39,8 @@ def evaluate(score: pd.DataFrame, market: Market) -> TrialResult:
     weekday = [sharpe(daily[f"net_{day}"]) for day in range(7)]
     exposure = weights.shift(1).abs()
     unknown = exposure.where(market.funding.isna() & market.returns.notna()).sum().sum()
+    coin_totals = base.by_coin.sum()
+    top_coin = coin_totals.abs().idxmax()
     yearly = daily[["price", "funding", "cost", "net", "turnover"]].mean() * DAYS_PER_YEAR
     summary = {
         "ic_7d": ic.loc[7, "mean_ic"],
@@ -60,6 +63,9 @@ def evaluate(score: pd.DataFrame, market: Market) -> TrialResult:
         "break_even_bps": daily["gross"].mean() / daily["turnover"].mean() * 1e4,
         "beta_btc": beta(net, market.returns["BTCUSDT"]),
         "unknown_funding": unknown / exposure.sum().sum(),
+        "top_coin": top_coin,
+        "top_coin_pnl": coin_totals[top_coin],
+        "sharpe_without_top_coin": sharpe(net - base.by_coin[top_coin]),
     }
     return TrialResult(summary, ic, daily)
 
@@ -88,7 +94,7 @@ def render(results: dict[str, TrialResult]) -> str:
         "# Development results",
         "",
         f"Written by `perpfactors develop`. Period: {DEV_START:%Y-%m-%d} to {DEV_END:%Y-%m-%d}. "
-        f"Trials so far: {len(results)}. Rules and costs are in [the protocol](../docs/protocol.md).",
+        f"Trials so far: {len(results)}. Rules and costs: [protocol](../docs/protocol.md).",
         "",
         "## Sharpe ratio",
         "",
@@ -167,19 +173,31 @@ def render(results: dict[str, TrialResult]) -> str:
             for name, result in results.items()
         ],
     )
-    yearly = {
-        name: result.daily["net"].groupby(result.daily.index.year)
-        for name, result in results.items()
-    }
-    years = sorted(next(iter(yearly.values())).groups)
+    yearly = {name: r.daily["net"].groupby(r.daily.index.year).sum() for name, r in results.items()}
+    lines += ["## Net return by calendar year", ""]
+    lines += ["Sum of daily returns. 2020 starts in August.", ""]
+    lines += _table(
+        ["Trial", *(str(year) for year in next(iter(yearly.values())).index)],
+        [[name, *(f"{total:.1%}" for total in totals)] for name, totals in yearly.items()],
+    )
     lines += [
-        "## Net return by calendar year",
+        "## Dependence on one coin",
         "",
-        "Sum of daily returns. 2020 starts in August.",
+        "The coin with the largest total effect on each trial, and the net Sharpe ratio after its "
+        "PnL is removed. This is a diagnostic: nobody could have known which coin to leave out.",
         "",
     ]
     lines += _table(
-        ["Trial", *map(str, years)],
-        [[name, *(f"{total:.1%}" for total in group.sum())] for name, group in yearly.items()],
+        ["Trial", "Coin", "Its total PnL", "Net Sharpe", "Net Sharpe without it"],
+        [
+            [
+                name,
+                r["top_coin"],
+                f"{r['top_coin_pnl']:.0%}",
+                f"{r['sharpe_net']:.2f}",
+                f"{r['sharpe_without_top_coin']:.2f}",
+            ]
+            for name, r in s.items()
+        ],
     )
     return "\n".join(lines)

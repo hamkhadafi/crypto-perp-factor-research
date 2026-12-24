@@ -16,15 +16,15 @@ Budget: about 6 to 12 hours per week.
 
 ## Week 3 (8-14 Jan 2027): validation and MVP
 
-- [ ] Purged walk-forward, block bootstrap, deflated Sharpe
-- [ ] Decide how to limit single-coin risk, and log it as new trials
+- [ ] Daily trim and ensemble, logged as trials 8 to 15
+- [ ] Spread and depth measured from order book archives, capacity curve
+- [ ] Walk-forward, deflated Sharpe, probability of backtest overfitting
 - [ ] Commit the final specification, then run the holdout once
-- [ ] FastAPI endpoint for latest signals, Docker image built in CI
-- [ ] README results, charts, "what I learned". **MVP ready to show**
+- [ ] FastAPI service for the latest portfolio, Docker image built in CI
+- [ ] Results page that a recruiter can open without installing anything. **MVP ready to show**
 
 ## After the MVP (until March 2027)
 
-- [ ] Replace assumed slippage with estimates from archived `bookDepth` snapshots
-- [ ] Capacity analysis: how much capital before costs eat the signal
-- [ ] Deploy the API and refresh data on a schedule
+- [ ] Refresh data and signals on a schedule, and track paper performance against the backtest
+- [ ] Study guide in Indonesian: every method in the project, with exercises and interview questions
 - [ ] Write-up on Medium

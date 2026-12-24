@@ -90,3 +90,24 @@ All made on 2026-12-24 while cleaning data, before any factor return was compute
 3. The archive lacks funding data for parts of ICP, TLM and BNX in 2021 to 2023 (0.48% of universe
    contract-days). Those contract-days get no H1 signal. H2 can still hold them. The backtest books
    their funding as zero and the report states how much exposure that affects.
+
+Registered on 2026-12-24 after trials 1 to 7 and before running anything below.
+
+4. Daily trim (trials 8 to 14). At each daily open, a position larger than 1.5 times its target
+   weight is traded back to target. It applies to longs and shorts, with full costs. The seven
+   planned signals are rerun with it. The rule exists because of the MYX loss, so on the development
+   period it is fitted to a known event and its gain there proves little.
+5. Ensemble (trial 15). The average target weights of the seven signals, with the daily trim. This
+   is the candidate for the holdout. Trials 1 to 3 showed that the choice of lookback was decided by
+   one coin, so picking the best of them would mostly pick luck.
+6. Slippage. The assumed 2 and 5 bps are replaced by the average half spread measured just after
+   00:00 UTC in archived quotes, for ranks 1-10 and 11-50. The stress case doubles it. All 15 trials
+   are reported with measured costs, and trials 1 to 7 keep their original numbers in the log.
+7. Walk-forward. Every six months from 2022-08, pick the trial from 8 to 14 with the best net Sharpe
+   ratio on all earlier data, leaving out the last 7 days, and hold it for the next six months.
+8. Overfitting checks. Deflated Sharpe ratio of trial 15 with 15 trials, and the probability of
+   backtest overfitting from combinatorially symmetric cross-validation on trials 1 to 14 with 16
+   blocks.
+9. Capacity. Orders walk a book with uniform depth inside 1% of the mid price. Depth comes from
+   archived snapshots, scaled by each coin's trailing volume. Net Sharpe is reported for capital
+   from $100k to $100m.

@@ -60,7 +60,7 @@ def ensemble(study: Study, path: Path) -> None:
         "Development period, log scale. The holdout is not shown.",
     )
     ax.plot(growth.index, growth, color=SERIES[0], linewidth=2)
-    _growth_axis(ax, [t for t in (0.5, 1, 1.5, 2, 3, 4, 6, 8) if t < growth.max() * 1.15])
+    _growth_axis(ax, [t for t in (1, 1.5, 2, 3, 4, 6, 8) if t < growth.max() * 1.15])
     _label_end(ax, growth, f"${growth.iloc[-1]:.2f}")
     _save(fig, path)
 

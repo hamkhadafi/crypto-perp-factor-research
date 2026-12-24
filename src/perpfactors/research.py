@@ -1,22 +1,44 @@
-"""Run the registered trials on the development period and write the report."""
+"""Run every registered trial on the development period."""
 
+import os
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 
 import pandas as pd
 
-from perpfactors.backtest import STRESS, run_backtest
+from perpfactors.backtest import TRIM, Costs, run_backtest
 from perpfactors.config import DEV_END, DEV_START
 from perpfactors.ic import ic_decay
 from perpfactors.market import Market, build_market
 from perpfactors.signals import planned_trials, quintile_weights
 from perpfactors.stats import DAYS_PER_YEAR, beta, max_drawdown, sharpe, sharpe_interval
 
+ENSEMBLE = "ensemble_trim"
+CAPITALS = (1e5, 1e6, 3e6, 1e7, 3e7, 1e8)
+
+
+@dataclass(frozen=True)
+class Spec:
+    name: str
+    weights: pd.DataFrame
+    trim: float | None = None
+
 
 @dataclass(frozen=True)
 class TrialResult:
     summary: dict[str, float | str]
-    ic: pd.DataFrame
     daily: pd.DataFrame
+
+
+@dataclass(frozen=True)
+class Study:
+    trials: dict[str, TrialResult]
+    ic: dict[str, pd.DataFrame]
+    capacity: pd.Series
+
+    @property
+    def net(self) -> pd.DataFrame:
+        return pd.DataFrame({name: r.daily["net"] for name, r in self.trials.items()})
 
 
 def development_data(
@@ -26,31 +48,34 @@ def development_data(
     return panel[panel["date"] <= DEV_END], universe[universe["date"] <= DEV_END]
 
 
-def evaluate(score: pd.DataFrame, market: Market) -> TrialResult:
-    weights = quintile_weights(score)
-    base = run_backtest(weights, market)
-    stress = run_backtest(weights, market, STRESS).daily["net"]
-    delayed = run_backtest(weights, market, delay=1).daily["net"]
-    daily = base.daily
-    ic = ic_decay(score, market.returns)
+def registered_specs(scores: dict[str, pd.DataFrame]) -> list[Spec]:
+    """Trials 1 to 15 in the order of the log in docs/protocol.md."""
+    weights = {name: quintile_weights(score) for name, score in scores.items()}
+    plain = [Spec(name, w) for name, w in weights.items()]
+    trimmed = [Spec(f"{name}_trim", w, TRIM) for name, w in weights.items()]
+    return [*plain, *trimmed, Spec(ENSEMBLE, sum(weights.values()) / len(weights), TRIM)]
 
-    net = daily["net"]
+
+def evaluate(spec: Spec, market: Market) -> TrialResult:
+    base = run_backtest(spec.weights, market, trim=spec.trim)
+    stress = run_backtest(spec.weights, market, Costs().doubled_slippage(), trim=spec.trim)
+    delayed = run_backtest(spec.weights, market, delay=1, trim=spec.trim)
+
+    daily, net = base.daily, base.daily["net"]
     low, high = sharpe_interval(net)
     weekday = [sharpe(daily[f"net_{day}"]) for day in range(7)]
-    exposure = weights.shift(1).abs()
+    exposure = spec.weights.shift(1).abs()
     unknown = exposure.where(market.funding.isna() & market.returns.notna()).sum().sum()
     coin_totals = base.by_coin.sum()
     top_coin = coin_totals.abs().idxmax()
     yearly = daily[["price", "funding", "cost", "net", "turnover"]].mean() * DAYS_PER_YEAR
     summary = {
-        "ic_7d": ic.loc[7, "mean_ic"],
-        "ic_7d_t": ic.loc[7, "t_stat"],
         "sharpe_gross": sharpe(daily["gross"]),
         "sharpe_net": sharpe(net),
         "sharpe_low": low,
         "sharpe_high": high,
-        "sharpe_stress": sharpe(stress),
-        "sharpe_delayed": sharpe(delayed),
+        "sharpe_stress": sharpe(stress.daily["net"]),
+        "sharpe_delayed": sharpe(delayed.daily["net"]),
         "sharpe_worst_weekday": min(weekday),
         "sharpe_best_weekday": max(weekday),
         "price": yearly["price"],
@@ -60,6 +85,7 @@ def evaluate(score: pd.DataFrame, market: Market) -> TrialResult:
         "volatility": net.std() * DAYS_PER_YEAR**0.5,
         "max_drawdown": max_drawdown(net),
         "turnover": yearly["turnover"],
+        "gross_exposure": exposure.sum(axis=1).mean(),
         "break_even_bps": daily["gross"].mean() / daily["turnover"].mean() * 1e4,
         "beta_btc": beta(net, market.returns["BTCUSDT"]),
         "unknown_funding": unknown / exposure.sum().sum(),
@@ -67,137 +93,27 @@ def evaluate(score: pd.DataFrame, market: Market) -> TrialResult:
         "top_coin_pnl": coin_totals[top_coin],
         "sharpe_without_top_coin": sharpe(net - base.by_coin[top_coin]),
     }
-    return TrialResult(summary, ic, daily)
+    return TrialResult(summary, daily)
 
 
-def run_trials(panel: pd.DataFrame, universe: pd.DataFrame) -> dict[str, TrialResult]:
+def _sharpe_at_capital(spec: Spec, market: Market, capital: float) -> float:
+    return sharpe(run_backtest(spec.weights, market, trim=spec.trim, capital=capital).daily["net"])
+
+
+def run_study(panel: pd.DataFrame, universe: pd.DataFrame) -> Study:
     panel, universe = development_data(panel, universe)
-    scores = planned_trials(panel, universe)
-    market = build_market(panel, universe)
+    panel = panel[panel["symbol"].isin(universe["symbol"].unique())]
     # Signals may use earlier data as warm-up; evaluation starts at DEV_START.
-    market = Market(
-        market.returns.loc[DEV_START:],
-        market.funding.loc[DEV_START:],
-        market.volume_rank.loc[DEV_START:],
-    )
-    return {name: evaluate(score.loc[DEV_START:], market) for name, score in scores.items()}
+    scores = {k: v.loc[DEV_START:] for k, v in planned_trials(panel, universe).items()}
+    market = build_market(panel, universe).since(DEV_START)
+    specs = registered_specs(scores)
 
-
-def _table(header: list[str], rows: list[list[str]]) -> list[str]:
-    lines = ["| " + " | ".join(header) + " |", "|---|" + "---:|" * (len(header) - 1)]
-    return lines + ["| " + " | ".join(row) + " |" for row in rows] + [""]
-
-
-def render(results: dict[str, TrialResult]) -> str:
-    s = {name: result.summary for name, result in results.items()}
-    lines = [
-        "# Development results",
-        "",
-        f"Written by `perpfactors develop`. Period: {DEV_START:%Y-%m-%d} to {DEV_END:%Y-%m-%d}. "
-        f"Trials so far: {len(results)}. Rules and costs: [protocol](../docs/protocol.md).",
-        "",
-        "## Sharpe ratio",
-        "",
-        "Net of fees, slippage and funding. The interval is a 95% block bootstrap (30-day blocks) "
-        "and does not correct for the number of trials.",
-        "",
-    ]
-    lines += _table(
-        ["Trial", "Before costs", "Net", "95% interval", "Double slippage", "Fill one day later"],
-        [
-            [
-                name,
-                f"{r['sharpe_gross']:.2f}",
-                f"{r['sharpe_net']:.2f}",
-                f"{r['sharpe_low']:.2f} to {r['sharpe_high']:.2f}",
-                f"{r['sharpe_stress']:.2f}",
-                f"{r['sharpe_delayed']:.2f}",
-            ]
-            for name, r in s.items()
-        ],
-    )
-    lines += [
-        "## Where the return comes from",
-        "",
-        "Percent of equity per year, simple average.",
-        "",
-    ]
-    lines += _table(
-        ["Trial", "Price", "Funding", "Costs", "Net", "Volatility", "Max drawdown"],
-        [
-            [
-                name,
-                f"{r['price']:.1%}",
-                f"{r['funding']:.1%}",
-                f"{-r['cost']:.1%}",
-                f"{r['net']:.1%}",
-                f"{r['volatility']:.1%}",
-                f"{r['max_drawdown']:.1%}",
-            ]
-            for name, r in s.items()
-        ],
-    )
-    lines += ["## Trading and exposure", ""]
-    lines += _table(
-        [
-            "Trial",
-            "Turnover per year",
-            "Break-even cost per side",
-            "Beta to BTC",
-            "Net Sharpe by rebalance weekday",
-            "Exposure without funding data",
-        ],
-        [
-            [
-                name,
-                f"{r['turnover']:.0f}x",
-                f"{r['break_even_bps']:.1f} bps",
-                f"{r['beta_btc']:.2f}",
-                f"{r['sharpe_worst_weekday']:.2f} to {r['sharpe_best_weekday']:.2f}",
-                f"{r['unknown_funding']:.2%}",
-            ]
-            for name, r in s.items()
-        ],
-    )
-    horizons = list(next(iter(results.values())).ic.index)
-    lines += [
-        "## Rank IC by horizon",
-        "",
-        "Mean daily Spearman correlation with the forward price return, Newey-West t in brackets.",
-        "",
-    ]
-    lines += _table(
-        ["Trial", *(f"{h}d" for h in horizons)],
-        [
-            [name, *(f"{r.mean_ic:.3f} ({r.t_stat:.1f})" for r in result.ic.itertuples())]
-            for name, result in results.items()
-        ],
-    )
-    yearly = {name: r.daily["net"].groupby(r.daily.index.year).sum() for name, r in results.items()}
-    lines += ["## Net return by calendar year", ""]
-    lines += ["Sum of daily returns. 2020 starts in August.", ""]
-    lines += _table(
-        ["Trial", *(str(year) for year in next(iter(yearly.values())).index)],
-        [[name, *(f"{total:.1%}" for total in totals)] for name, totals in yearly.items()],
-    )
-    lines += [
-        "## Dependence on one coin",
-        "",
-        "The coin with the largest total effect on each trial, and the net Sharpe ratio after its "
-        "PnL is removed. This is a diagnostic: nobody could have known which coin to leave out.",
-        "",
-    ]
-    lines += _table(
-        ["Trial", "Coin", "Its total PnL", "Net Sharpe", "Net Sharpe without it"],
-        [
-            [
-                name,
-                r["top_coin"],
-                f"{r['top_coin_pnl']:.0%}",
-                f"{r['sharpe_net']:.2f}",
-                f"{r['sharpe_without_top_coin']:.2f}",
-            ]
-            for name, r in s.items()
-        ],
-    )
-    return "\n".join(lines)
+    with ProcessPoolExecutor(min(6, max(1, (os.cpu_count() or 2) - 2))) as pool:
+        trials = [pool.submit(evaluate, spec, market) for spec in specs]
+        capacity = [pool.submit(_sharpe_at_capital, specs[-1], market, c) for c in CAPITALS]
+        ics = {name: pool.submit(ic_decay, s, market.returns) for name, s in scores.items()}
+        return Study(
+            trials={s.name: t.result() for s, t in zip(specs, trials, strict=True)},
+            ic={name: future.result() for name, future in ics.items()},
+            capacity=pd.Series([c.result() for c in capacity], index=CAPITALS),
+        )

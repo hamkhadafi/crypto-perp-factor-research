@@ -1,16 +1,21 @@
-"""Command line entry point: download -> extract -> repair -> build -> report -> develop."""
+"""Command line entry point.
+
+Order: download, extract, repair, build, report, liquidity, develop.
+"""
 
 import argparse
 from pathlib import Path
 
 import pandas as pd
 
-from perpfactors import archive
+from perpfactors import archive, charts
 from perpfactors.config import load_paths
 from perpfactors.extract import load_bars, load_funding, load_many, missing_days
+from perpfactors.liquidity import DEPTH_DAYS, QUOTE_DAYS, sample
 from perpfactors.panel import build_panel
 from perpfactors.quality import render_report
-from perpfactors.research import render, run_trials
+from perpfactors.report import render, render_liquidity, run_checks
+from perpfactors.research import run_study
 from perpfactors.symbols import is_crypto_perp
 from perpfactors.universe import build_universe
 
@@ -68,18 +73,33 @@ def report() -> None:
     print(f"wrote {target}")
 
 
-def develop() -> None:
-    """Backtest the registered trials on the development period."""
+def liquidity() -> None:
+    """Measure spread and depth from order book archives. Slow, and only needed once."""
     paths = load_paths()
-    results = run_trials(pd.read_parquet(paths.panel), pd.read_parquet(paths.universe))
-    Path("reports/development.md").write_text(render(results), encoding="utf-8", newline="\n")
-    pd.DataFrame({name: r.summary for name, r in results.items()}).T.to_csv(
+    universe = pd.read_parquet(paths.universe)
+    measured = {}
+    for kind, days in (("bookTicker", QUOTE_DAYS), ("bookDepth", DEPTH_DAYS)):
+        target = paths.root / f"{kind}.parquet"
+        if not target.exists():
+            sample(universe, kind, days, paths.raw / "orderbook").to_parquet(target, index=False)
+        measured[kind] = pd.read_parquet(target)
+    text = render_liquidity(measured["bookTicker"], measured["bookDepth"])
+    Path("reports/liquidity.md").write_text(text, encoding="utf-8", newline="\n")
+    print("wrote reports/liquidity.md")
+
+
+def develop() -> None:
+    """Run the registered trials and the overfitting checks on the development period."""
+    paths = load_paths()
+    study = run_study(pd.read_parquet(paths.panel), pd.read_parquet(paths.universe))
+    text = render(study, run_checks(study))
+    Path("reports/development.md").write_text(text, encoding="utf-8", newline="\n")
+    pd.DataFrame({name: r.summary for name, r in study.trials.items()}).T.to_csv(
         "reports/development.csv", index_label="trial", float_format="%.6f", lineterminator="\n"
     )
-    daily = pd.concat({name: r.daily for name, r in results.items()}, axis=1)
-    daily.columns = [f"{trial}.{column}" for trial, column in daily.columns]
-    daily.to_parquet(paths.root / "development_daily.parquet")
-    print("wrote reports/development.md and reports/development.csv")
+    charts.draw_all(study, Path("reports/figures"))
+    study.net.to_parquet(paths.root / "development_net.parquet")
+    print("wrote reports/development.md, development.csv and figures")
 
 
 COMMANDS = {
@@ -88,6 +108,7 @@ COMMANDS = {
     "repair": repair,
     "build": build,
     "report": report,
+    "liquidity": liquidity,
     "develop": develop,
 }
 

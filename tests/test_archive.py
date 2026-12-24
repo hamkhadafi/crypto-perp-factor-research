@@ -22,10 +22,10 @@ class FakeSession:
         self.failures = failures
         self.calls = 0
 
-    def get(self, url, params, timeout):
+    def get(self, url, params, headers, timeout):
         self.calls += 1
         if self.calls <= self.failures:
-            raise requests.ConnectionError("read timed out")
+            raise requests.exceptions.ChunkedEncodingError("cut off")
         return self
 
     def raise_for_status(self):
@@ -76,5 +76,5 @@ def test_dropped_connection_is_retried(tmp_path, monkeypatch):
 def test_gives_up_after_repeated_failures(tmp_path, monkeypatch):
     monkeypatch.setattr(archive, "_session", lambda: FakeSession(b"", failures=99))
     monkeypatch.setattr(archive.time, "sleep", lambda seconds: None)
-    with pytest.raises(requests.ConnectionError):
+    with pytest.raises(requests.exceptions.ChunkedEncodingError):
         archive.download(archive.ArchiveFile("a/one.zip", 7, "x"), tmp_path)

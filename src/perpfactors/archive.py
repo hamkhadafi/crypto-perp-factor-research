@@ -23,6 +23,11 @@ DAILY = "data/futures/um/daily"
 _NS = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
 _TIMEOUT = 20
 _ATTEMPTS = 6
+_TRANSIENT = (
+    requests.ConnectionError,
+    requests.Timeout,
+    requests.exceptions.ChunkedEncodingError,
+)
 _local = threading.local()
 
 
@@ -48,19 +53,29 @@ def _session() -> requests.Session:
     return _local.session
 
 
-def _get(url: str, params: dict | None = None) -> requests.Response:
+def _get(url: str, params: dict | None = None, headers: dict | None = None) -> requests.Response:
     """GET with retries, including connections that die mid-body, which urllib3's Retry misses."""
     for attempt in range(_ATTEMPTS):
         try:
-            response = _session().get(url, params=params, timeout=_TIMEOUT)
+            response = _session().get(url, params=params, headers=headers, timeout=_TIMEOUT)
             if response.status_code < 500 and response.status_code != 429:
                 response.raise_for_status()
                 return response
             error: Exception = requests.HTTPError(f"{response.status_code} for {url}")
-        except (requests.ConnectionError, requests.Timeout) as exc:
+        except _TRANSIENT as exc:
             error = exc
         time.sleep(0.5 * 2**attempt)
     raise error
+
+
+def download_prefix(url: str, size: int) -> bytes | None:
+    """First `size` bytes of a file, or None when it does not exist."""
+    try:
+        return _get(url, headers={"Range": f"bytes=0-{size - 1}"}).content
+    except requests.HTTPError as error:
+        if error.response is not None and error.response.status_code == 404:
+            return None
+        raise
 
 
 def parse_listing(xml: str) -> tuple[list[str], list[ArchiveFile], str | None]:

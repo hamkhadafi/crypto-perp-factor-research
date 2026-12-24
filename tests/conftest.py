@@ -7,7 +7,7 @@ import pytest
 
 def make_zip(text: str) -> bytes:
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("data.csv", text)
     return buffer.getvalue()
 

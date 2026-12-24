@@ -3,9 +3,10 @@
 Do funding carry and momentum predict relative returns of crypto perpetual futures, and does
 anything survive trading costs?
 
-A mix of both earned a net Sharpe ratio of 1.42 on 2020-2025 data (95% interval 0.56 to 2.31). After
-correcting for the 15 variants I tried, the evidence falls just short of the bar I set beforehand:
-93.7% against 95%. The last twelve months are still sealed and will be used once.
+Not proven. A mix of both earned a net Sharpe ratio of 1.42 on 2020-2025 data (95% interval 0.56 to
+2.31) and 1.08 on a sealed year I tested once at the end (-0.40 to 2.64). Both are positive, but
+after correcting for the 15 variants I tried, the first result falls just short of the bar I set
+beforehand: 93.7% against 95%. The interval of the second includes zero.
 
 ![Growth of $1 in the ensemble](reports/figures/ensemble.png)
 
@@ -71,8 +72,25 @@ to be in the universe, so ignoring them would bias the results. The
 
 ## What the data showed
 
-All figures cover August 2020 to November 2025, net of a 5 bps fee, measured slippage and actual
-funding payments. The [development report](reports/development.md) has every table.
+Figures are net of a 5 bps fee, measured slippage and actual funding payments. Unless stated
+otherwise they cover August 2020 to November 2025. The [development report](reports/development.md)
+has every table.
+
+### The sealed year was positive, for a different reason
+
+I froze the strategy, pushed it to GitHub, and then ran it once on December 2025 to November 2026. It
+returned 27.6% with a maximum drawdown of 15.3%.
+
+| Source of return | Development, per year | Sealed year |
+|---|---:|---:|
+| Price | 17.2% | -10.7% |
+| Funding | 11.3% | 40.4% |
+| Costs | -2.2% | -2.1% |
+
+In development, price moves made most of the money. In the sealed year they lost money and funding
+payments covered it. One coin, RIVER, contributed 16.7 points, and without it the Sharpe ratio drops
+to 0.45. The last month lost 12.9%. I would not trade this on the evidence so far
+([full result](reports/holdout.md)).
 
 ### One coin decided which signal looked best
 
@@ -113,6 +131,8 @@ ratio to 1.34 at $10m and 0.69 at $100m.
 - Backtests use daily bars, so they miss margin calls inside the day. A portfolio short MYX would
   likely have been liquidated, which the numbers above do not show.
 - Exchange position limits are ignored. Impact assumes the whole order hits the book at once.
+- High funding tends to come with violent price moves, forced deleveraging and thin books. The
+  backtest collects the payment but does not model those risks.
 - The non-crypto exclusion list is curated by hand.
 
 ## What I learned

@@ -141,3 +141,16 @@ reported as unconfirmed.
 One year is a weak test. The standard error of an annual Sharpe ratio over one year is about 1. A
 strategy with a true Sharpe ratio of 1 would still lose money in roughly one year out of six, and a
 worthless one would make money in one out of two.
+
+## Outcome
+
+Run once on 2026-12-24 at commit 8d8ef54, which was already public on GitHub. The
+[holdout report](../reports/holdout.md) is the unedited output.
+
+| Condition set in advance | Result | Met |
+|---|---|---|
+| Deflated Sharpe probability above 95% in development | 93.7% | No |
+| Positive net Sharpe ratio in the holdout | 1.08 (95% interval -0.40 to 2.64) | Yes |
+
+Verdict: unconfirmed. The holdout is now used up. Any change to the strategy from here needs new data,
+which means paper trading from December 2026 onwards.

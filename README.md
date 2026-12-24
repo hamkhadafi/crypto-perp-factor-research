@@ -94,8 +94,8 @@ earned a net Sharpe ratio of 0.36. Averaging all seven signals and picking nothi
 the same days. The formal test agrees: with this set of signals, the best one on half of the data
 lands in the bottom half of the field on the rest 63% of the time.
 
-So the final candidate is the average of all seven. It also cuts any position that grows past 1.5
-times its target back to target each day. I added that rule after seeing the MYX loss, so its benefit
+The final candidate is that average, registered before these checks ran. It also cuts any position
+that grows past 1.5 times its target back to target each day. I added that rule after seeing the MYX loss, so its benefit
 in this period is hindsight.
 
 ### Costs are small, capacity is limited

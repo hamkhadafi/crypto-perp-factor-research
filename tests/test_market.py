@@ -15,6 +15,7 @@ def test_last_day_of_a_contract_exits_at_the_close():
             "open": [100.0, 110.0],
             "close": [111.0, 55.0],
             "funding_paid": 0.0,
+            "quote_volume": 1.0,
         }
     )
     universe = pd.DataFrame({"date": DATES[:1], "symbol": "X", "volume_rank": 1})

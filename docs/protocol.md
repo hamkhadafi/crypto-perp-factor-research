@@ -64,8 +64,21 @@ apply their own number.
 
 ## Trial log
 
-| # | Date | Specification | Reason | Result |
-|---|---|---|---|---|
+All trials ran on the development period. The code was committed before the first run. Net Sharpe
+ratios below come from [the development report](../reports/development.md), which has the intervals.
+
+| # | Date | Specification | Reason | Net Sharpe |
+|---|---|---|---|---:|
+| 1 | 2026-12-24 | carry_7d | Planned (H1) | 0.30 |
+| 2 | 2026-12-24 | carry_14d | Planned (H1) | 0.34 |
+| 3 | 2026-12-24 | carry_30d | Planned (H1) | 1.29 |
+| 4 | 2026-12-24 | momentum_7d | Planned (H2) | 0.04 |
+| 5 | 2026-12-24 | momentum_14d | Planned (H2) | 0.89 |
+| 6 | 2026-12-24 | momentum_30d | Planned (H2) | 0.76 |
+| 7 | 2026-12-24 | combo_14d | Planned (H3) | 1.00 |
+
+Diagnostics on these seven (per-coin PnL, delayed fill, double slippage) do not count as trials. A
+rule added because of what they showed does.
 
 ## Amendments
 
@@ -75,5 +88,5 @@ All made on 2026-12-24 while cleaning data, before any factor return was compute
    qualify, so a quintile would hold only a handful of coins.
 2. A reused ticker is split into separate contracts, and each one restarts its 60-day history.
 3. The archive lacks funding data for parts of ICP, TLM and BNX in 2021 to 2023 (0.48% of universe
-   contract-days). Those contract-days get no H1 signal, and any funding they would have paid or
-   earned is reported as unknown rather than zero.
+   contract-days). Those contract-days get no H1 signal. H2 can still hold them. The backtest books
+   their funding as zero and the report states how much exposure that affects.

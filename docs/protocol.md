@@ -69,4 +69,11 @@ apply their own number.
 
 ## Amendments
 
-None.
+All made on 2026-12-24 while cleaning data, before any factor return was computed.
+
+1. The development period starts on 2020-08-01 instead of 2020-01. Earlier, fewer than 25 contracts
+   qualify, so a quintile would hold only a handful of coins.
+2. A reused ticker is split into separate contracts, and each one restarts its 60-day history.
+3. The archive lacks funding data for parts of ICP, TLM and BNX in 2021 to 2023 (0.48% of universe
+   contract-days). Those contract-days get no H1 signal, and any funding they would have paid or
+   earned is reported as unknown rather than zero.

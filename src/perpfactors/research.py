@@ -100,6 +100,19 @@ def _sharpe_at_capital(spec: Spec, market: Market, capital: float) -> float:
     return sharpe(run_backtest(spec.weights, market, trim=spec.trim, capital=capital).daily["net"])
 
 
+def final_backtest(
+    panel: pd.DataFrame, universe: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp
+) -> TrialResult:
+    """The frozen specification over any window, with signals warmed up on earlier data."""
+    panel, universe = panel[panel["date"] <= end], universe[universe["date"] <= end]
+    panel = panel[panel["symbol"].isin(universe["symbol"].unique())]
+    # One extra day, because the first trades use the signal of the day before.
+    first_signal = start - pd.Timedelta("1D")
+    scores = {k: v.loc[first_signal:] for k, v in planned_trials(panel, universe).items()}
+    market = build_market(panel, universe).since(first_signal)
+    return evaluate(registered_specs(scores)[-1], market)
+
+
 def run_study(panel: pd.DataFrame, universe: pd.DataFrame) -> Study:
     panel, universe = development_data(panel, universe)
     panel = panel[panel["symbol"].isin(universe["symbol"].unique())]

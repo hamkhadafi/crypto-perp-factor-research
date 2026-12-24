@@ -5,8 +5,8 @@ from dataclasses import dataclass
 import pandas as pd
 
 from perpfactors.backtest import Costs
-from perpfactors.config import DEV_END, DEV_START
-from perpfactors.research import ENSEMBLE, Study
+from perpfactors.config import DEV_END, DEV_START, HOLDOUT_END
+from perpfactors.research import ENSEMBLE, Study, TrialResult
 from perpfactors.stats import max_drawdown, sharpe
 from perpfactors.validation import (
     Overfitting,
@@ -60,7 +60,8 @@ def render(study: Study, checks: Checks) -> str:
             ["Net Sharpe", f"{best['sharpe_net']:.2f}"],
             ["95% interval", f"{best['sharpe_low']:.2f} to {best['sharpe_high']:.2f}"],
             [f"Deflated Sharpe probability, {len(s)} trials", f"{checks.deflated[ENSEMBLE]:.1%}"],
-            ["Net return per year, gross exposure 1 or less", f"{best['net']:.1%}"],
+            ["Net return per year", f"{best['net']:.1%}"],
+            ["Average gross exposure", f"{best['gross_exposure']:.2f}"],
             ["Volatility per year", f"{best['volatility']:.1%}"],
             ["Maximum drawdown", f"{best['max_drawdown']:.1%}"],
             ["Beta to BTC", f"{best['beta_btc']:.2f}"],
@@ -229,6 +230,49 @@ def render(study: Study, checks: Checks) -> str:
                     "Net return by calendar year",
                     "Sum of daily returns. 2020 starts in August.",
                     years,
+                ),
+            ]
+        )
+        + "\n"
+    )
+
+
+def render_holdout(result: TrialResult) -> str:
+    r, net = result.summary, result.daily["net"]
+    monthly = net.groupby(net.index.to_period("M")).sum()
+    return (
+        "\n\n".join(
+            [
+                "# Holdout result",
+                f"Written once by `perpfactors holdout`. Period: {DEV_END + pd.Timedelta('1D'):%Y-%m-%d} "
+                f"to {HOLDOUT_END:%Y-%m-%d}. Specification: ensemble with daily trim, frozen in the "
+                "[protocol](../docs/protocol.md) before this ran.",
+                _table(
+                    ["Measure", "Holdout"],
+                    [
+                        ["Net Sharpe", f"{r['sharpe_net']:.2f}"],
+                        ["95% interval", f"{r['sharpe_low']:.2f} to {r['sharpe_high']:.2f}"],
+                        ["Net Sharpe, double slippage", f"{r['sharpe_stress']:.2f}"],
+                        ["Net Sharpe, fill one day later", f"{r['sharpe_delayed']:.2f}"],
+                        ["Net return", f"{net.sum():.1%}"],
+                        ["From price", f"{result.daily['price'].sum():.1%}"],
+                        ["From funding", f"{result.daily['funding'].sum():.1%}"],
+                        ["Costs", f"{-result.daily['cost'].sum():.1%}"],
+                        ["Volatility per year", f"{r['volatility']:.1%}"],
+                        ["Maximum drawdown", f"{r['max_drawdown']:.1%}"],
+                        ["Beta to BTC", f"{r['beta_btc']:.2f}"],
+                        [
+                            "Coin with the largest effect",
+                            f"{r['top_coin']} ({r['top_coin_pnl']:.1%})",
+                        ],
+                        ["Net Sharpe without it", f"{r['sharpe_without_top_coin']:.2f}"],
+                    ],
+                ),
+                _section(
+                    "By month",
+                    _table(
+                        ["Month", "Net return"], [[str(m), f"{v:.1%}"] for m, v in monthly.items()]
+                    ),
                 ),
             ]
         )

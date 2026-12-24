@@ -1,21 +1,22 @@
 """Command line entry point.
 
-Order: download, extract, repair, build, report, liquidity, develop.
+Order: download, extract, repair, build, report, liquidity, develop, holdout.
 """
 
 import argparse
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
 
 from perpfactors import archive, charts
-from perpfactors.config import load_paths
+from perpfactors.config import DEV_END, HOLDOUT_END, load_paths
 from perpfactors.extract import load_bars, load_funding, load_many, missing_days
 from perpfactors.liquidity import DEPTH_DAYS, QUOTE_DAYS, sample
 from perpfactors.panel import build_panel
 from perpfactors.quality import render_report
-from perpfactors.report import render, render_liquidity, run_checks
-from perpfactors.research import run_study
+from perpfactors.report import render, render_holdout, render_liquidity, run_checks
+from perpfactors.research import final_backtest, run_study
 from perpfactors.symbols import is_crypto_perp
 from perpfactors.universe import build_universe
 
@@ -102,6 +103,24 @@ def develop() -> None:
     print("wrote reports/development.md, development.csv and figures")
 
 
+def holdout() -> None:
+    """Evaluate the frozen specification on the last twelve months. Runs once."""
+    target = Path("reports/holdout.md")
+    if target.exists():
+        raise SystemExit("The holdout has been used. See reports/holdout.md.")
+    paths = load_paths()
+    result = final_backtest(
+        pd.read_parquet(paths.panel),
+        pd.read_parquet(paths.universe),
+        start=DEV_END + pd.Timedelta("1D"),
+        end=HOLDOUT_END,
+    )
+    result = replace(result, daily=result.daily.loc[DEV_END + pd.Timedelta("1D") :])
+    target.write_text(render_holdout(result), encoding="utf-8", newline="\n")
+    result.daily.to_parquet(paths.root / "holdout_daily.parquet")
+    print(f"wrote {target}")
+
+
 COMMANDS = {
     "download": download,
     "extract": extract,
@@ -110,6 +129,7 @@ COMMANDS = {
     "report": report,
     "liquidity": liquidity,
     "develop": develop,
+    "holdout": holdout,
 }
 
 

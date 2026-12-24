@@ -15,6 +15,12 @@ def test_klines_parse_with_and_without_header(header):
     assert bars.loc[0, "close"] == 1.5
 
 
+def test_files_with_and_without_header_can_be_combined():
+    header = ",".join(KLINE_COLUMNS) + "\n"
+    bars = parse_klines(make_zip(ROW), make_zip(header + ROW.rstrip()), make_zip(ROW))
+    assert bars["close"].tolist() == [1.5, 1.5, 1.5]
+
+
 def test_funding_timestamp_jitter_is_removed():
     text = f"calc_time,funding_interval_hours,last_funding_rate\n{ms('2024-03-01') + 14},8,0.0001\n"
     assert parse_funding(make_zip(text)).loc[0, "time"] == pd.Timestamp("2024-03-01")

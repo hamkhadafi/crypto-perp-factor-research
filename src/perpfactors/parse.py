@@ -22,17 +22,24 @@ KLINE_COLUMNS = [
 FUNDING_COLUMNS = ["calc_time", "funding_interval_hours", "last_funding_rate"]
 
 
-def _read_csv(payload: bytes, columns: list[str]) -> pd.DataFrame:
+def _rows(payload: bytes, columns: list[str]) -> bytes:
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
         text = archive.read(archive.namelist()[0])
-    # Files published before mid-2022 have no header row, newer ones do.
-    has_header = text.startswith(columns[0].encode())
-    return pd.read_csv(io.BytesIO(text), names=columns, header=0 if has_header else None)
+    # Some files have a header row and some, mostly older ones, do not.
+    if text.startswith(columns[0].encode()):
+        text = text.partition(b"\n")[2]
+    return text.rstrip() + b"\n"
 
 
-def parse_klines(payload: bytes) -> pd.DataFrame:
+def _read_csv(payloads: tuple[bytes, ...], columns: list[str]) -> pd.DataFrame:
+    # One read_csv call per contract instead of one per file: about 25 files each.
+    text = b"".join(_rows(payload, columns) for payload in payloads)
+    return pd.read_csv(io.BytesIO(text), names=columns, header=None)
+
+
+def parse_klines(*payloads: bytes) -> pd.DataFrame:
     """Daily bars. `date` is the UTC day the bar covers, [00:00, 24:00)."""
-    raw = _read_csv(payload, KLINE_COLUMNS)
+    raw = _read_csv(payloads, KLINE_COLUMNS)
     return pd.DataFrame(
         {
             "date": pd.to_datetime(raw["open_time"], unit="ms").dt.normalize(),
@@ -45,9 +52,9 @@ def parse_klines(payload: bytes) -> pd.DataFrame:
     )
 
 
-def parse_funding(payload: bytes) -> pd.DataFrame:
+def parse_funding(*payloads: bytes) -> pd.DataFrame:
     """Funding events. Timestamps carry a few ms of jitter, so round to the minute."""
-    raw = _read_csv(payload, FUNDING_COLUMNS)
+    raw = _read_csv(payloads, FUNDING_COLUMNS)
     return pd.DataFrame(
         {
             "time": pd.to_datetime(raw["calc_time"], unit="ms").dt.round("min"),

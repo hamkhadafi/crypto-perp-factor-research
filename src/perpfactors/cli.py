@@ -1,6 +1,6 @@
 """Command line entry point.
 
-Order: download, extract, repair, build, report, liquidity, develop, holdout, snapshot.
+Order: download, extract, repair, build, report, liquidity, develop, holdout, snapshot, site.
 """
 
 import argparse
@@ -17,6 +17,7 @@ from perpfactors.panel import build_panel
 from perpfactors.quality import render_report
 from perpfactors.report import render, render_holdout, render_liquidity, run_checks
 from perpfactors.research import final_backtest, run_study
+from perpfactors.site import build_site_data, carry_with_and_without_coin, write_site_data
 from perpfactors.snapshot import build_snapshot, write_snapshot
 from perpfactors.symbols import is_crypto_perp
 from perpfactors.universe import build_universe
@@ -135,6 +136,19 @@ def snapshot() -> None:
     print(f"wrote serving/snapshot.json with {len(data['days'])} days")
 
 
+def site() -> None:
+    """Export the numbers behind the results page."""
+    paths = load_paths()
+    panel, universe = pd.read_parquet(paths.panel), pd.read_parquet(paths.universe)
+    data = build_site_data(
+        run_study(panel, universe),
+        carry_with_and_without_coin(panel, universe),
+        pd.read_parquet(paths.root / "holdout_daily.parquet"),
+    )
+    write_site_data(data, Path("site/data.json"))
+    print("wrote site/data.json")
+
+
 COMMANDS = {
     "download": download,
     "extract": extract,
@@ -145,6 +159,7 @@ COMMANDS = {
     "develop": develop,
     "holdout": holdout,
     "snapshot": snapshot,
+    "site": site,
 }
 
 

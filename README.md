@@ -160,10 +160,6 @@ ratio to 1.34 at $10m and 0.69 at $100m.
   backtest collects the payment but does not model those risks.
 - The non-crypto exclusion list is curated by hand.
 
-## What I learned
-
-To be written at the end of each milestone.
-
 ## License
 
 MIT for the code. Market data belongs to its provider and is not redistributed here. This is

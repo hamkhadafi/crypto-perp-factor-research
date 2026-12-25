@@ -37,8 +37,6 @@ flowchart LR
     H --> I[Snapshot and FastAPI service]
 ```
 
-What is next is in the [roadmap](docs/roadmap.md).
-
 ## Run it
 
 Requires [uv](https://docs.astral.sh/uv/). No API key or GPU.
@@ -159,6 +157,12 @@ ratio to 1.34 at $10m and 0.69 at $100m.
 - High funding tends to come with violent price moves, forced deleveraging and thin books. The
   backtest collects the payment but does not model those risks.
 - The non-crypto exclusion list is curated by hand.
+
+## Next
+
+The next step is to refresh the data every month and compare paper performance with the backtest.
+After that come margin and liquidation inside the day, the biggest gap in the current test, and the
+same study on a second exchange.
 
 ## License
 

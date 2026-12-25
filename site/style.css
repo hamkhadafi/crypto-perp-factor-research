@@ -1,19 +1,33 @@
-/* Dark because it opens from a dark portfolio. Grey marks data already seen, blue marks unseen data. */
+/* Same Solarized colours as the portfolio. Grey marks data already seen, blue marks unseen data. */
 :root {
+  color-scheme: light;
+  --bg: #fdf6e3;
+  --panel: #f4ecd6;
+  --line: #dcd4bd;
+  --text: #0b3945;
+  --strong: #002b36;
+  --muted: #52676e;
+  --known: #7b8a8c;
+  --unseen: #1a6aa3;
+  --s1: #1a6aa3;
+  --s2: #cb4b16;
+  --s3: #2a9d84;
+  --display: "IBM Plex Sans", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+}
+:root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0b0c;
-  --panel: #131315;
-  --line: #2b2b2f;
-  --text: #c9c9cc;
-  --strong: #f2f2f3;
-  --muted: #9a9aa1;
-  --known: #8d8d95;
-  --unseen: #6488f5;
-  --s1: #6488f5;
-  --s2: #e76624;
-  --s3: #00a888;
-  --display: "Space Grotesk", system-ui, sans-serif;
-  --body: Inter, system-ui, sans-serif;
+  --bg: #002b36;
+  --panel: #073642;
+  --line: #1d4c5a;
+  --text: #c3cdcb;
+  --strong: #fdf6e3;
+  --muted: #9aaaab;
+  --known: #8a9b9d;
+  --unseen: #58b0ee;
+  --s1: #58b0ee;
+  --s2: #f0803f;
+  --s3: #2fc4a0;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -35,10 +49,11 @@ a:active { color: var(--unseen); }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 1rem; top: 1rem; background: var(--panel); padding: 0.75rem 1rem; z-index: 2; }
 
-.top { display: flex; justify-content: space-between; align-items: center; padding-block: 0.75rem; }
+.top { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1.5rem; align-items: center; padding-block: 0.75rem; }
 .top a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 500; }
 .top a:hover { text-decoration: underline; }
-.top nav { display: flex; gap: 1.5rem; }
+.top nav { display: flex; align-items: center; gap: 1.5rem; }
+.top button { padding: 0 0.75rem; border-color: var(--line); background: transparent; }
 
 h1, h2 { font-family: var(--display); color: var(--strong); text-wrap: balance; }
 h1 { font-weight: 600; font-size: clamp(2.1rem, 1.2rem + 4vw, 4rem); line-height: 1.06; letter-spacing: -0.02em; max-width: 17ch; }

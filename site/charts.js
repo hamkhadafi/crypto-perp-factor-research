@@ -12,14 +12,16 @@ const signed = (value, digits = 2) => (value < 0 ? "\u2212" : "") + Math.abs(val
 const day = (iso, options) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
 
-/* Draw now and again whenever the width changes. */
+/* Draw now and again whenever the width or the theme changes. */
 function responsive(element, draw) {
   let width = 0;
   new ResizeObserver(([entry]) => {
     const next = Math.round(entry.contentRect.width);
     if (next && next !== width) draw((width = next));
   }).observe(element);
-  return () => width && draw(width);
+  const redraw = () => width && draw(width);
+  document.addEventListener("themechange", redraw);
+  return redraw;
 }
 
 function lineChart(id, options) {

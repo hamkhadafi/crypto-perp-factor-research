@@ -13,8 +13,10 @@
 <link rel="icon" href="https://hamkhadafi.github.io/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem("theme") || "light";</script>
+<script src="theme.js" defer></script>
 <script src="charts.js" defer></script>
 </head>
 <body>
@@ -25,6 +27,7 @@
   <nav aria-label="Project links">
     <a href="https://github.com/hamkhadafi/crypto-perp-factor-research">Code</a>
     <a href="https://github.com/hamkhadafi/crypto-perp-factor-research/blob/main/docs/protocol.md">Protocol</a>
+    <button type="button" id="theme" hidden>Dark</button>
   </nav>
 </header>
 
